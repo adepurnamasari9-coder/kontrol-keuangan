@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kontrol Keuangan</title>
+<meta name="description" content="Catat pengeluaran, saldo, dan cicilan.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Keuangan">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+:root{color-scheme:dark;--bg:#0f172a;--card:#1e293b;--ink:#f8fafc;--muted:#a3b1c6;--accent:#38bdf8;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--line:#3b4a61}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.wrap{max-width:1040px;margin:auto;padding:24px 16px 96px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border-radius:14px;padding:18px}
+h1,h2{margin:0;line-height:1.15}h1{font-size:30px}h2{font-size:20px;margin-bottom:14px}
+.muted{color:var(--muted);font-size:14px}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+label,legend{display:block;font-size:14px;color:var(--muted);margin-bottom:4px;padding:0}
+input,select,button{font:inherit;min-height:44px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 11px;width:100%}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;accent-color:var(--accent);margin:0;flex:none}
+button{cursor:pointer;background:#334155;border-color:transparent;font-weight:600;width:auto}
+button.main{background:var(--accent);color:#0b1626}
+button.link{background:none;padding:6px 8px;color:var(--accent)}button.link.bad{color:var(--bad)}
+button:disabled,input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.row{display:grid;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:680px){.two{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-view="home">
+<main class="wrap">
+
+<style>
+.top button{white-space:nowrap;flex:none}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#notice{background:rgba(248,113,113,.15);border-radius:10px;padding:12px 14px}
+.money{background:var(--accent);color:#0b1626;border-radius:14px;padding:18px 20px;display:flex;flex-wrap:wrap;gap:14px 40px;align-items:end;justify-content:space-between}
+.money strong{display:block;font-size:clamp(34px,8vw,52px);line-height:1.1;font-variant-numeric:tabular-nums}
+.cap{flex:1 0 100%;background:#0b1626;color:var(--ink);border-radius:10px;padding:12px 14px}
+.cap p{margin:0 0 8px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}.cap b{font-variant-numeric:tabular-nums}
+.cap .track{height:10px;border-radius:5px;background:#334155;overflow:hidden}.cap i{display:block;height:100%;background:var(--ok)}.cap i.warn{background:var(--warn)}.cap i.bad{background:var(--bad)}
+.money dl{margin:0;display:flex;flex-wrap:wrap;gap:10px 28px}.money dt{font-size:14px}.money dd{margin:0;font-weight:700;font-size:18px;font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.kpis .card{padding:14px}.kpis b{display:block;font-size:21px;line-height:1.25;margin:2px 0;font-variant-numeric:tabular-nums}
+@media(max-width:860px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:400px){.kpis b{font-size:18px}}
+</style>
+<header class="top">
+  <h1>Kontrol Keuangan</h1>
+  <button id="btnSettings" type="button">Pengaturan</button>
+</header>
+<div id="notice" role="status" hidden></div>
+<section class="money" data-tab="home" aria-label="Saldo tersedia">
+  <div><span>Saldo tersedia</span><strong id="kTotal">–</strong></div>
+  <dl><div><dt>Bank</dt><dd id="kBank">–</dd></div><div><dt>Cash + GoPay</dt><dd id="kKas">–</dd></div><div><dt>Pengeluaran hari ini</dt><dd id="kToday">–</dd></div></dl>
+  <div class="cap" id="cap" hidden><p><span id="capText"></span><b id="capLeft"></b></p><div class="track"><i id="capBar"></i></div></div>
+</section>
+<section class="kpis" data-tab="home" aria-label="Ringkasan bulan">
+  <div class="card"><span class="muted">THP bulanan</span><b id="kThp">–</b><span class="muted" id="kThpSub"></span></div>
+  <div class="card"><span class="muted">Total cicilan</span><b id="kDebt">–</b><span class="muted" id="kDebtSub"></span></div>
+  <div class="card"><span class="muted" id="kSpentLabel">Pengeluaran bulan ini</span><b id="kSpent">–</b><span class="muted" id="kSpentSub"></span></div>
+  <div class="card"><span class="muted">Tutup hari ini</span><b id="kRecon">–</b><span class="muted" id="kReconSub"></span></div>
+</section>
+
+<style>
+.seg{border:0;padding:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg label{position:relative;margin:0}.seg input{position:absolute;inset:0;opacity:0;height:100%}
+.seg span{display:grid;place-items:center;min-height:44px;border:1px solid var(--line);border-radius:9px;color:var(--ink);font-size:15px;font-weight:600}
+@media(max-width:420px){.seg{gap:6px}.seg span{font-size:13px}}
+.seg input:checked+span{border-color:var(--accent);background:rgba(56,189,248,.16);color:var(--accent)}
+.seg input:focus-visible+span{outline:3px solid var(--accent);outline-offset:2px}
+#sum{margin:4px 0 14px;display:grid;gap:6px}#sum div{display:flex;justify-content:space-between;gap:12px}#sum dt{color:var(--muted)}#sum dd{margin:0;font-variant-numeric:tabular-nums;font-weight:600}
+#sum div:last-child{border-top:1px solid var(--line);padding-top:8px;font-size:18px}
+#dayMsg{margin:0 0 12px}
+#formMsg{margin:10px 0 0}
+#snap{margin-bottom:14px;position:relative}#snapFile{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}
+.snapBtn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;margin:0;border:2px dashed var(--accent);border-radius:10px;color:var(--accent);font-size:16px;font-weight:600;cursor:pointer}
+.snapBtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}#snapFile:focus-visible+p,.snapBtn:focus-within{outline:3px solid var(--accent)}
+#snapHas{display:flex;align-items:center;gap:12px;margin-top:8px}#snapHas img{width:52px;height:52px;object-fit:cover;border-radius:8px}#snapHas span{flex:1;font-size:14px;color:var(--muted)}
+#log a{color:var(--accent);display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:600;text-decoration:none}
+</style>
+<div class="two forms">
+<section class="card" data-tab="catat">
+  <h2 id="formTitle">Catat transaksi</h2>
+  <form id="txForm" autocomplete="off">
+    <fieldset class="seg"><legend hidden>Jenis</legend>
+      <label><input type="radio" name="dir" id="dirOut" value="out" checked><span>Pengeluaran</span></label>
+      <label><input type="radio" name="dir" id="dirIn" value="in"><span>Pemasukan</span></label>
+      <label><input type="radio" name="dir" id="dirMove" value="move"><span>Transfer</span></label>
+    </fieldset>
+    <div class="row">
+      <div><label for="txAmount">Nominal (Rp)</label><input id="txAmount" inputmode="numeric" placeholder="0" required></div>
+      <div><label for="txDate">Tanggal</label><input type="date" id="txDate" required></div>
+    </div>
+    <div class="row">
+      <div><label for="txChannel" id="chLabel">Kanal</label><select id="txChannel"><option value="Cash">Cash</option><option value="GoPay">GoPay</option><option value="Bank">Bank / auto-debit</option></select></div>
+      <div id="toBox" hidden><label for="txTo">Ke</label><select id="txTo"><option value="Cash">Cash</option><option value="GoPay">GoPay</option><option value="Bank">Bank</option></select></div>
+      <div id="catBox"><label for="txCat">Kategori</label><select id="txCat">
+        <option value="Makan/Masak">Makan dan masak</option><option value="Jajan">Jajan</option><option value="Transport">Transportasi</option><option value="Kucing">Kucing (Kira &amp; Tuku)</option><option value="Cicilan">Cicilan</option><option value="Langganan AI">Langganan AI</option><option value="Lainnya">Lainnya</option></select></div>
+    </div>
+    <div style="margin-bottom:12px"><label for="txNote">Catatan</label><input id="txNote" maxlength="200" placeholder="Contoh: oat milk / lauk batch" required></div>
+    <div id="snap" hidden><label class="snapBtn" for="snapFile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg><span id="snapText">Lampirkan foto</span></label><input type="file" id="snapFile" accept="image/*">
+      <div id="snapHas" hidden><img id="snapImg" alt="Foto yang dilampirkan" hidden><span id="snapName"></span><button type="button" class="link bad" id="snapDel">Lepas</button></div></div>
+    <div class="btns"><button class="main" id="btnSave" disabled>Simpan catatan</button><button type="button" id="btnCancel" hidden>Batal ubah</button></div>
+    <p id="formMsg" class="bad" role="alert" hidden></p>
+  </form>
+</section>
+
+<section class="card" data-tab="tutup">
+  <h2>Tutup hari</h2>
+  <div style="margin-bottom:12px"><label for="dayDate">Tanggal</label><input type="date" id="dayDate"></div>
+  <div class="row">
+    <div><label for="openBal">Saldo awal Cash + GoPay</label><input id="openBal" inputmode="numeric" placeholder="0" disabled></div>
+    <div><label for="closeBal">Saldo akhir aktual</label><input id="closeBal" inputmode="numeric" placeholder="Hitung lalu isi" disabled></div>
+  </div>
+  <dl id="sum">
+    <div><dt>Dana masuk</dt><dd id="sIn">–</dd></div>
+    <div><dt>Dana keluar</dt><dd id="sOut">–</dd></div>
+    <div><dt>Saldo seharusnya</dt><dd id="sExp">–</dd></div>
+    <div><dt>Selisih</dt><dd id="sDiff">–</dd></div>
+  </dl>
+  <p id="dayMsg" class="muted" role="status"></p>
+  <div class="btns"><button type="button" class="main" id="btnLock" disabled>Kunci tutup hari</button><button type="button" id="btnFill" hidden>Catat selisih</button></div>
+</section>
+</div>
+
+<style>
+#plan{display:grid;gap:2px}
+#plan button{display:grid;grid-template-columns:74px minmax(0,1fr) 104px;gap:10px;align-items:center;background:none;padding:4px 8px;text-align:left;font-weight:400;font-size:14px;min-height:44px}
+#plan button[aria-pressed=true]{background:rgba(56,189,248,.16)}
+#plan .track{position:relative;height:18px;border-radius:4px;background:var(--bg)}
+#plan .track i{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:4px}#plan .track i.over{background:var(--bad)}
+#plan .track u{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink)}
+#plan b{text-align:right;font-variant-numeric:tabular-nums}
+.head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}.head h2{margin:0}
+#bills details{border-top:1px solid var(--line)}#bills summary{display:flex;align-items:center;gap:10px;min-height:52px;cursor:pointer;list-style:none}
+#bills summary::-webkit-details-marker{display:none}
+#bills summary>span{flex:1}#bills summary b{font-variant-numeric:tabular-nums}
+#bills small{display:block;color:var(--muted);font-size:13px}
+#bills .pay{font-size:14px;padding:8px 10px;flex:none}#bills .pay.done{background:none;color:var(--ok)}
+#bills ul{list-style:none;margin:0 0 10px;padding:0 0 0 12px}#bills li{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
+#bills li .link{font-size:14px;min-height:44px}#bills .note{color:var(--warn);font-size:14px;margin:0 0 10px}
+#billSum{font-size:17px;margin:0 0 12px}
+#mGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+</style>
+<section class="card" data-tab="cicil" id="cicilan">
+  <div class="head"><h2>Cicilan per bulan</h2><button type="button" id="btnLoan" disabled>Tambah cicilan</button></div>
+  <div class="two">
+    <div><p class="muted" style="margin:0 0 8px">Garis putih menandai THP. Merah berarti cicilan melebihi THP.</p><div id="plan"></div><button type="button" class="link" id="btnMore" hidden></button></div>
+    <div><h3 id="billTitle" style="margin:0 0 4px;font-size:18px"></h3><p id="billSum"></p><div id="bills"></div></div>
+  </div>
+</section>
+
+<style>
+.tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) auto;gap:12px;align-items:end;margin-bottom:8px}
+@media(max-width:560px){.tools{grid-template-columns:repeat(2,minmax(0,1fr))}.tools button{grid-column:1/-1}}
+#log h3{font-size:15px;margin:0;padding:18px 0 6px;display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}
+#log h3 span:last-child{font-variant-numeric:tabular-nums}
+#log article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:10px 0;border-bottom:1px solid rgba(59,74,97,.5)}
+#log p{margin:0;overflow-wrap:anywhere}#log .amt{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+#log .acts{display:flex;justify-content:flex-end;margin-right:-8px}#log .acts button{font-size:14px;min-height:44px}
+#empty{padding:28px 0 12px;text-align:center}
+.foot{display:flex;justify-content:flex-end}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#0f172a;border-radius:10px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 32px);width:max-content;min-height:48px}
+#toast button{background:none;color:#0369a1}
+dialog{background:var(--card);color:var(--ink);border:0;border-radius:14px;padding:20px;width:min(440px,calc(100vw - 32px))}dialog::backdrop{background:rgba(2,6,23,.7)}
+dialog form>div{margin-bottom:12px}
+</style>
+<section class="card" data-tab="riwayat">
+  <h2>Riwayat transaksi</h2>
+  <div class="tools">
+    <div><label for="month">Bulan</label><select id="month"></select></div>
+    <div><label for="search">Cari</label><input type="search" id="search" placeholder="catatan, kategori, kanal"></div>
+    <button type="button" id="btnCsv" hidden>Unduh CSV</button>
+  </div>
+  <div id="log"></div>
+  <p id="empty" class="muted">Memuat catatan…</p>
+</section>
+<div class="foot" data-tab="riwayat"><button type="button" class="link bad" id="btnReset" disabled>Hapus semua data</button></div>
+</main>
+<style>
+#nav{display:none}
+@media(max-width:680px){
+body[data-view=home] [data-tab]:not([data-tab=home]),body[data-view=catat] [data-tab]:not([data-tab=catat]),body[data-view=tutup] [data-tab]:not([data-tab=tutup]),body[data-view=cicil] [data-tab]:not([data-tab=cicil]),body[data-view=riwayat] [data-tab]:not([data-tab=riwayat]){display:none!important}
+.forms{display:contents}.wrap{padding-top:16px;padding-bottom:110px}h1{font-size:24px}
+#nav{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+#nav button{background:none;color:var(--muted);padding:6px 0;min-height:54px;font-size:13px;font-weight:600;display:grid;justify-items:center;gap:2px}
+#nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#nav [aria-current]{color:var(--accent)}
+#toast{bottom:calc(76px + env(safe-area-inset-bottom,0px))!important;z-index:6}
+}
+</style>
+<nav id="nav" aria-label="Menu"><button type="button" data-go="home" aria-current=page><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"/></svg>Beranda</button><button type="button" data-go="catat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Catat</button><button type="button" data-go="tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11V8a6 6 0 0 1 12 0v3M5 11h14v9H5z"/></svg>Tutup hari</button><button type="button" data-go="cicil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v13H4zM4 10h16M8 3v4M16 3v4"/></svg>Cicilan</button><button type="button" data-go="riwayat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Riwayat</button></nav>
+
+<div id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="toastBtn">Urungkan</button></div>
+
+<dialog id="dlgSet" aria-labelledby="setTitle"><form id="setForm" autocomplete="off">
+  <h2 id="setTitle">Pengaturan</h2>
+  <div><label for="setThp">THP bulanan</label><input id="setThp" inputmode="numeric"></div>
+  <div><label for="setBank">Saldo bank sekarang</label><input id="setBank" inputmode="numeric"></div>
+  <div><label for="setCap">Anggaran harian (jajan, makan, transportasi)</label><input id="setCap" inputmode="numeric" placeholder="Kosongkan jika tanpa batas"></div>
+  <div class="row"><div><label for="setThpNext">Target THP baru</label><input id="setThpNext" inputmode="numeric" placeholder="Kosongkan jika tidak ada"></div><div><label for="setThpFrom">Berlaku mulai</label><select id="setThpFrom"></select></div></div>
+  <div><label for="setKsm">Cicilan KSM per bulan</label><input id="setKsm" inputmode="numeric"></div>
+  <div><label for="setKsmEnd">Cicilan KSM terakhir</label><select id="setKsmEnd"></select></div>
+  <div><label for="setAiCost">Langganan AI per bulan</label><input id="setAiCost" inputmode="numeric"></div>
+  <div class="btns"><button class="main">Simpan</button><button type="button" data-close>Batal</button></div>
+</form></dialog>
+<dialog id="dlgLoan" aria-labelledby="loanTitle"><form id="loanForm" autocomplete="off">
+  <h2 id="loanTitle">Tambah cicilan</h2>
+  <div class="row"><div><label for="lnWho">Penyedia</label><input id="lnWho" maxlength="60" placeholder="Contoh: Shopee" required></div><div><label for="lnWhat">Tujuan</label><input id="lnWhat" maxlength="60" placeholder="Contoh: Paylater" required></div></div>
+  <div><label for="lnKind">Tagihan</label><select id="lnKind"><option value="fix">Sama tiap bulan</option><option value="var">Beda tiap bulan</option></select></div>
+  <div id="fixBox"><div style="margin-bottom:12px"><label for="lnAmount">Tagihan per bulan (Rp)</label><input id="lnAmount" inputmode="numeric"></div>
+    <div class="row"><div><label for="lnTenor">Tenor (bulan)</label><input id="lnTenor" inputmode="numeric"></div><div><label for="lnFirst">Tagihan pertama</label><select id="lnFirst"></select></div></div></div>
+  <div id="varBox" hidden><div style="margin-bottom:12px"><label for="lnYear">Tahun</label><select id="lnYear"></select></div><div id="mGrid"></div></div>
+  <p id="loanMsg" class="bad" role="alert" hidden></p>
+  <div class="btns"><button class="main">Simpan cicilan</button><button type="button" data-close>Batal</button><button type="button" class="link bad" id="btnLoanDel" hidden>Hapus cicilan</button></div>
+</form></dialog>
+<dialog id="dlgReset" aria-labelledby="resetTitle"><form id="resetForm" autocomplete="off">
+  <h2 id="resetTitle">Hapus semua data?</h2>
+  <p>Semua transaksi dan tutup hari akan hilang dan tidak bisa dikembalikan. Daftar cicilan tetap ada. Unduh CSV dulu jika masih diperlukan.</p>
+  <div><label for="resetWord">Ketik HAPUS untuk melanjutkan</label><input id="resetWord"></div>
+  <div class="btns"><button class="link bad">Hapus semua</button><button type="button" data-close>Batal</button></div>
+</form></dialog>
+
+<script src="api.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => iso(new Date());               // tanggal lokal, bukan UTC
+const local = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d || 1); };
+const fmt = n => (n < 0 ? "-Rp" : "Rp") + Math.abs(Number(n) || 0).toLocaleString("id-ID");
+const num = s => { const d = String(s).replace(/\D/g, ""); return d ? Number(d) : null; };
+const show = n => n == null ? "" : Number(n).toLocaleString("id-ID");
+const longDay = s => local(s).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long" });
+const monthName = s => local(s).toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const sum = a => a.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+const kasCh = c => c === "Cash" || c === "GoPay";
+const isMove = t => t.dir === "move";
+const isOut = t => t.dir !== "in" && t.dir !== "move";
+const isKas = t => kasCh(t.channel) || (isMove(t) && kasCh(t.to));
+const effect = (t, has) => isMove(t) ? (has(t.to) - has(t.channel)) * t.amount : has(t.channel) * (isOut(t) ? -t.amount : t.amount);
+const kasEffect = t => effect(t, c => +kasCh(c));
+const bankEffect = t => effect(t, c => +(c === "Bank"));
+const total = (a, f) => a.reduce((s, t) => s + (f(t) || 0), 0);
+const route = t => isMove(t) ? `${t.channel} ke ${t.to}` : t.channel;
+const kind = t => isMove(t) ? "Transfer" : isOut(t) ? "Pengeluaran" : "Pemasukan";
+const isIn = t => t.dir === "in";
+
+let db = null, downloads = null, ready = false;
+let txs = [], days = {}, cfg = {}, loans = [];
+let billMonth = null, allMonths = false;
+let photo = null, attached = null;
+let editId = null, dateTouched = false, dayTouched = false, undo = null, toastTimer;
+
+/* ---------- hitungan ---------- */
+function kasEnd(date, inclusive) {            // saldo kas terakhir yang diketahui, plus catatan sesudahnya
+  const upTo = d => inclusive ? d <= date : d < date;
+  const d = Object.keys(days).filter(k => upTo(k) && (days[k].close != null || days[k].open != null)).sort().pop();
+  if (!d) return null;
+  const y = days[d], shut = y.open == null || (y.close != null && (y.locked || d < today()));   // hari ini baru ikut saldo akhir setelah dikunci
+  return (shut ? y.close : y.open) + total(txs.filter(t => upTo(t.date) && (shut ? t.date > d : t.date >= d)), kasEffect);
+}
+const openingFor = date => days[date]?.open ?? kasEnd(date, false);
+function bankNow() {
+  const b = cfg.bank; if (!b) return null;
+  return b.amount + total(txs.filter(t => t.date <= today() && (t.date > b.date || (t.date === b.date && t.at >= b.at))), bankEffect);
+}
+function recon(date, open, close) {
+  const t = txs.filter(x => x.date === date && isKas(x));
+  const e = t.map(kasEffect), masuk = e.filter(v => v > 0).reduce((a, b) => a + b, 0), keluar = -e.filter(v => v < 0).reduce((a, b) => a + b, 0);
+  const expected = (open || 0) + masuk - keluar;
+  return { masuk, keluar, expected, diff: close == null ? null : close - expected };
+}
+const locked = date => !!days[date]?.locked;
+
+const totalNow = () => { const b = bankNow(), k = kasEnd(today(), true); return b == null && k == null ? null : (b || 0) + (k || 0); };
+
+const inCap = t => isOut(t) && ["Jajan", "Makan/Masak", "Transport"].includes(t.cat);
+const capUsed = d => sum(txs.filter(t => t.date === d && inCap(t)));
+const capSay = () => { const l = cfg.dailyCap - capUsed(today()); return l < 0 ? `Melebihi anggaran ${fmt(-l)}` : l === 0 ? "Anggaran hari ini habis" : `Sisa anggaran ${fmt(l)}`; };
+
+/* ---------- cicilan ---------- */
+const idx = m => { const [y, k] = m.split("-").map(Number); return y * 12 + k - 1; };
+const ym = i => `${Math.floor(i / 12)}-${pad(i % 12 + 1)}`;
+const due = (l, m) => { if (l.months) return Number(l.months[m]) || 0; const n = idx(m) - idx(l.first); return n >= 0 && n < l.tenor ? l.amount : 0; };
+const isLunas = m => (cfg.lunas || []).includes(m);
+const lastDue = l => l.months ? Object.keys(l.months).filter(m => l.months[m]).sort().pop() : ym(idx(l.first) + l.tenor - 1);
+const ksmOf = m => !cfg.ksmEnd || m <= cfg.ksmEnd ? cfg.ksm || 0 : 0;
+const isTarget = m => !!(cfg.thpNext && cfg.thpFrom && m >= cfg.thpFrom);
+const thpOf = m => isTarget(m) ? cfg.thpNext : cfg.thp || 0;
+function bills(m) {
+  const g = new Map();
+  if (ksmOf(m)) g.set("ksm", { key: "ksm", who: "KSM", what: "", total: ksmOf(m), items: [] });
+  for (const l of loans) {
+    const a = due(l, m); if (!a) continue;
+    const key = (l.who + "-" + l.what).toLowerCase().replace(/[^a-z0-9]+/g, "-");
+    if (!g.has(key)) g.set(key, { key, who: l.who, what: l.what, total: 0, items: [] });
+    const b = g.get(key); b.total += a; b.items.push({ l, a });
+  }
+  return [...g.values()].map(b => ({ ...b, tx: txs.find(t => t.id === `cicil-${b.key}-${m}`) }));
+}
+const debtOf = m => ksmOf(m) + loans.reduce((s, l) => s + due(l, m), 0);
+function drawBills() {
+  if (!ready) return;
+  const now = today().slice(0, 7);
+  if (!billMonth) billMonth = isLunas(now) ? ym(idx(now) + 1) : now;
+  const start = isLunas(now) ? idx(now) + 1 : idx(now);
+  const end = Math.max(start + 11, ...loans.map(l => idx(lastDue(l) || now)));
+  const months = []; for (let i = start; i <= (allMonths ? end : start + 11); i++) months.push(ym(i));
+  const max = Math.max(...months.map(thpOf), ...months.map(debtOf), 1);
+  $("plan").innerHTML = months.map(m => { const d = debtOf(m), thp = thpOf(m); return `<button type="button" data-m="${m}" aria-pressed="${m === billMonth}"><span>${esc(local(m).toLocaleDateString("id-ID", { month: "short", year: "numeric" }))}</span><span class="track"><i class="${d > thp ? "over" : ""}" style="width:${d / max * 100}%"></i><u style="left:calc(${thp / max * 100}% - 2px)"></u></span><b>${fmt(d)}</b></button>`; }).join("");
+  $("btnMore").hidden = end <= start + 11; $("btnMore").textContent = allMonths ? "Tampilkan 12 bulan saja" : `Lihat sampai ${monthName(ym(end))}`;
+  const m = billMonth, list = bills(m), rest = thpOf(m) - debtOf(m), paid = sum(list.filter(b => b.tx).map(b => b.tx));
+  const open = new Set([...document.querySelectorAll("#bills details[open]")].map(d => d.dataset.k));
+  $("billTitle").textContent = monthName(m);
+  $("billSum").innerHTML = `Total ${fmt(debtOf(m))}, <strong class="${rest < 0 ? "bad" : "ok"}">${rest < 0 ? "kurang " + fmt(-rest) + " dari THP" : "sisa THP " + fmt(rest)}</strong><br><span class="muted">${isTarget(m) ? "Memakai target THP " + fmt(thpOf(m)) + ". " : ""}Sudah dibayar ${fmt(paid)}</span>`;
+  $("bills").innerHTML = list.map(b => `<details data-k="${esc(b.key)}"${open.has(b.key) ? " open" : ""}><summary><span>${esc(b.who)} ${esc(b.what)}<small>${b.key === "ksm" ? (cfg.ksmEnd ? "Selesai " + monthName(cfg.ksmEnd) : "Ubah lewat Pengaturan") : `Rincian ${b.items.length} cicilan`}</small></span><b>${fmt(b.tx ? b.tx.amount : b.total)}</b><button type="button" class="pay ${b.tx ? "done" : ""}" ${b.tx ? "disabled" : `data-pay="${esc(b.key)}"`}>${b.tx ? "Lunas" : "Bayar"}</button></summary>${b.items.map(({ l }) => l.note ? `<p class="note">${esc(l.note)}</p>` : "").join("")}<ul>${b.items.map(({ l, a }) => `<li><span>${fmt(a)}<small>${l.months ? "Tagihan bulan ini" : `Ke-${idx(m) - idx(l.first) + 1} dari ${l.tenor}, selesai ${esc(monthName(lastDue(l)))}`}</small></span><button type="button" class="link" data-loan="${esc(l.id)}">Ubah</button></li>`).join("")}</ul></details>`).join("") || `<p class="muted">Tidak ada cicilan di bulan ini.</p>`;
+}
+
+/* ---------- tampilan ---------- */
+function drawKpi() {
+  const now = today().slice(0, 7), m = $("month").value || now;
+  const debt = debtOf(m), rest = thpOf(m) - debt, lunas = isLunas(m);
+  const out = txs.filter(t => t.date.startsWith(m) && isOut(t));
+  const aiLogged = sum(out.filter(t => t.cat === "Langganan AI"));
+  const ai = m === now && !cfg.pauseAi ? Math.max(0, (cfg.aiCost || 0) - aiLogged) : 0;
+  const bank = bankNow(), kas = kasEnd(today(), true), tot = totalNow();
+  for (const [id, v] of [["kTotal", tot], ["kBank", bank], ["kKas", kas]]) $(id).textContent = v == null ? "Belum diisi" : fmt(v);
+  $("cap").hidden = !cfg.dailyCap;
+  if (cfg.dailyCap) {
+    const used = capUsed(today()), p = used / cfg.dailyCap, c = p >= 1 ? "bad" : p >= .7 ? "warn" : "ok";
+    $("capText").textContent = `Anggaran harian terpakai ${fmt(used)} dari ${fmt(cfg.dailyCap)}`;
+    $("capLeft").textContent = capSay(); $("capLeft").className = c;
+    $("capBar").className = c; $("capBar").style.width = Math.min(100, p * 100) + "%";
+  }
+  $("kToday").textContent = fmt(sum(txs.filter(t => t.date === today() && isOut(t))));
+  $("kThp").textContent = fmt(thpOf(m));
+  $("kThpSub").textContent = cfg.thp ? (lunas ? "Cicilan bulan ini sudah lunas" : rest < 0 ? `Kurang ${fmt(-rest)} untuk cicilan` : `Sisa ${fmt(rest)} setelah cicilan`) : "Isi lewat Pengaturan";
+  $("kDebt").textContent = lunas ? "Lunas" : fmt(debt); $("kDebt").className = lunas ? "ok" : "";
+  $("kDebtSub").textContent = lunas ? `Bulan depan ${fmt(debtOf(ym(idx(m) + 1)))}` : `Sudah dibayar ${fmt(sum(bills(m).filter(b => b.tx).map(b => b.tx)))}`;
+  $("kSpentLabel").textContent = m === now ? "Pengeluaran bulan ini" : "Pengeluaran " + monthName(m);
+  $("kSpent").textContent = fmt(sum(out));
+  $("kSpentSub").textContent = `${out.length} catatan` + (ai ? `. AI ${fmt(ai)} belum dicatat` : "");
+  const d = today(), day = days[d], r = recon(d, openingFor(d), day?.close ?? null);
+  const [txt, cls, sub] = r.diff == null ? ["Belum diisi", "warn", "Isi saldo akhir aktual"]
+    : r.diff !== 0 ? ["Selisih " + fmt(r.diff), "bad", "Belum bisa dikunci"]
+    : day.locked ? ["Terkunci", "ok", "Saldo cocok"] : ["Cocok", "ok", "Siap dikunci"];
+  $("kRecon").textContent = txt; $("kRecon").className = cls; $("kReconSub").textContent = sub;
+}
+function fillDay() {
+  const d = $("dayDate").value, a = document.activeElement;
+  if (a !== $("openBal")) $("openBal").value = show(openingFor(d));
+  if (a !== $("closeBal")) $("closeBal").value = show(days[d]?.close);
+}
+function drawDay() {
+  const d = $("dayDate").value, lock = locked(d);
+  const r = recon(d, num($("openBal").value), num($("closeBal").value));
+  $("sIn").textContent = fmt(r.masuk); $("sOut").textContent = fmt(r.keluar); $("sExp").textContent = fmt(r.expected);
+  $("sDiff").textContent = r.diff == null ? "–" : fmt(r.diff);
+  $("sDiff").className = r.diff == null ? "" : r.diff ? "bad" : "ok";
+  $("openBal").disabled = $("closeBal").disabled = !ready || lock || !d;
+  $("btnLock").disabled = !ready || !d || (!lock && r.diff !== 0);
+  $("btnLock").textContent = lock ? "Buka kunci" : "Kunci tutup hari";
+  $("btnLock").className = lock ? "" : "main";
+  $("btnFill").hidden = !ready || lock || !r.diff;
+  $("dayMsg").textContent = lock ? "Hari ini sudah dikunci. Catatan Cash dan GoPay di tanggal ini tidak bisa diubah."
+      .replace("Hari ini", longDay(d))
+    : r.diff == null ? "Hitung uang tunai dan saldo GoPay, lalu isi saldo akhir aktual."
+    : r.diff < 0 ? `Ada ${fmt(-r.diff)} yang keluar tetapi belum dicatat.`
+    : r.diff > 0 ? `Saldo lebih ${fmt(r.diff)}. Cek pemasukan atau tarik tunai yang belum dicatat atau nominal yang terlalu besar.`
+    : "Saldo cocok. Silakan dikunci.";
+}
+function drawMonths() {
+  const cur = $("month").value || today().slice(0, 7);
+  const list = [...new Set([today().slice(0, 7), cur, ...txs.map(t => t.date.slice(0, 7))])].sort().reverse();
+  $("month").innerHTML = list.map(m => `<option value="${esc(m)}">${esc(monthName(m))}</option>`).join("");
+  $("month").value = cur;
+}
+function monthRows() {
+  return txs.filter(t => t.date.startsWith($("month").value))
+    .sort((a, b) => b.date.localeCompare(a.date) || (b.at || 0) - (a.at || 0));
+}
+function drawLog() {
+  const q = $("search").value.trim().toLowerCase();
+  const rows = monthRows().filter(t => !q || [t.note, t.cat, route(t)].join(" ").toLowerCase().includes(q));
+  const by = new Map(); rows.forEach(t => by.set(t.date, [...(by.get(t.date) || []), t]));
+  $("log").innerHTML = [...by].map(([d, list]) => `<h3><span>${esc(longDay(d))}${locked(d) ? ' <span class="ok">terkunci</span>' : ""}</span><span>${fmt(sum(list.filter(isOut)))}</span></h3>` +
+    list.map(t => { const fixed = locked(t.date) && isKas(t); return `<article><div><p>${esc(t.note)}</p><p class="muted">${esc(t.cat)}, ${esc(route(t))}</p>${/^[\w-]{10,100}$/.test(t.photo || "") ? `<a href="https://drive.google.com/file/d/${esc(t.photo)}/view" target="_blank" rel="noopener">Lihat foto</a>` : ""}</div><div><p class="amt ${isIn(t) ? "ok" : ""}">${isIn(t) ? "+" : ""}${fmt(t.amount)}</p>${fixed ? "" : `<div class="acts"><button type="button" class="link" data-edit="${esc(t.id)}">Ubah</button><button type="button" class="link bad" data-del="${esc(t.id)}">Hapus</button></div>`}</div></article>`; }).join("")).join("");
+  $("empty").hidden = rows.length > 0;
+  if (ready) $("empty").textContent = q ? "Tidak ada catatan yang cocok." : "Belum ada catatan di bulan ini. Mulai dengan mencatat pengeluaran terakhir.";
+}
+function draw() { drawMonths(); drawKpi(); fillDay(); drawDay(); drawLog(); drawBills(); }
+function drawDir() {
+  const masuk = $("dirIn").checked;
+  const move = $("dirMove").checked;
+  if (move && $("txChannel").value === $("txTo").value) { $("txChannel").value = "Bank"; if ($("txTo").value === "Bank") $("txTo").value = "Cash"; }
+  $("catBox").hidden = masuk || move; $("toBox").hidden = !move; $("chLabel").textContent = move ? "Dari" : "Kanal";
+  $("txNote").placeholder = move ? "Contoh: tarik ATM / top up GoPay" : masuk ? "Contoh: gaji / transfer masuk" : "Contoh: oat milk / lauk batch";
+}
+function notice(t) { $("notice").textContent = t || ""; $("notice").hidden = !t; }
+function toast(t, fn) {
+  clearTimeout(toastTimer); undo = fn || null;
+  $("toastText").textContent = t; $("toastBtn").hidden = !fn; $("toast").hidden = false;
+  toastTimer = setTimeout(() => $("toast").hidden = true, fn ? 8000 : 3500);
+}
+async function save(fn) {
+  try { await fn(); return true; }
+  catch (e) {
+    notice(e?.code === "quota_exceeded" ? "Penyimpanan penuh. Unduh CSV lalu hapus catatan lama."
+      : "Perubahan terakhir gagal disimpan. Cek koneksi internet, lalu ulangi.");
+    return false;
+  }
+}
+
+function go(v) {
+  document.body.dataset.view = v; scrollTo(0, 0);
+  document.querySelectorAll("#nav button").forEach(b => b.dataset.go === v ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+}
+$("nav").addEventListener("click", e => { const b = e.target.closest("button"); if (b) go(b.dataset.go); });
+
+/* ---------- form transaksi ---------- */
+function formErr(t) { $("formMsg").textContent = t || ""; $("formMsg").hidden = !t; }
+function clearForm() {
+  editId = null; setPhoto(null); $("txAmount").value = ""; $("txNote").value = "";
+  $("formTitle").textContent = "Catat transaksi"; $("btnSave").textContent = "Simpan catatan"; $("btnCancel").hidden = true; formErr();
+}
+let saving = false;
+$("txForm").addEventListener("submit", async e => {
+  e.preventDefault(); if (!ready || saving) return;
+  const old = txs.find(t => t.id === editId), masuk = $("dirIn").checked, move = $("dirMove").checked;
+  if (!dateTouched && !old) $("txDate").value = today();
+  const t = { date: $("txDate").value, dir: move ? "move" : masuk ? "in" : "out", channel: $("txChannel").value,
+    cat: move ? "Transfer" : masuk ? "Pemasukan" : $("txCat").value, note: $("txNote").value.trim(), amount: num($("txAmount").value), at: old?.at || Date.now() };
+  if (move) { t.to = $("txTo").value; if (t.to === t.channel) return formErr("Asal dan tujuan harus berbeda."); }
+  if (!t.amount) return formErr("Nominal harus lebih dari 0.");
+  if (!t.note) return formErr("Catatan wajib diisi.");
+  if ((isKas(t) && locked(t.date)) || (old && isKas(old) && locked(old.date)))
+    return formErr(`${longDay(t.date)} sudah dikunci. Buka kuncinya dulu di Tutup hari.`);
+  saving = true; $("btnSave").disabled = true;
+  if (attached?.img && photo) {
+    const label = $("btnSave").textContent; $("btnSave").textContent = "Mengunggah foto…";
+    try { setPhoto({ id: await photo.save(attached.img, `${t.date} Rp${t.amount} ${t.note}`) }); }
+    catch (err) { saving = false; $("btnSave").disabled = false; $("btnSave").textContent = label; return formErr(`Foto gagal diunggah. ${err?.message || ""} Coba simpan lagi, atau lepas fotonya dulu.`); }
+    $("btnSave").textContent = label;
+  }
+  if (attached?.id) t.photo = attached.id;
+  const ok = await save(() => (editId ? db.collection("txs").doc(editId) : db.collection("txs").doc()).set(t));
+  saving = false; $("btnSave").disabled = false;
+  if (ok) { notice(); const was = editId; clearForm(); toast(was ? "Perubahan disimpan" : `${fmt(t.amount)} tercatat.` + (totalNow() == null ? "" : ` Saldo tersedia ${fmt(totalNow())}`) + (cfg.dailyCap && inCap(t) && t.date === today() ? `. ${capSay()}` : "")); }
+});
+$("btnCancel").onclick = clearForm;
+for (const id of ["dirOut", "dirIn", "dirMove"]) $(id).addEventListener("change", drawDir);
+$("txDate").addEventListener("input", () => dateTouched = $("txDate").value !== today());
+for (const id of ["txAmount", "openBal", "closeBal", "lnAmount", "setCap", "setBank", "setThpNext", "setThp", "setKsm", "setAiCost"])
+  $(id).addEventListener("input", e => e.target.value = show(num(e.target.value)));
+
+$("log").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const t = txs.find(x => x.id === (b.dataset.edit || b.dataset.del)); if (!t) return;
+  if (b.dataset.edit) {
+    editId = t.id; dateTouched = true;
+    $(isMove(t) ? "dirMove" : isIn(t) ? "dirIn" : "dirOut").checked = true;
+    $("txChannel").value = t.channel; if (isMove(t)) $("txTo").value = t.to; drawDir();
+    if (isOut(t)) $("txCat").value = t.cat;
+    $("txDate").value = t.date; $("txAmount").value = show(t.amount); $("txNote").value = t.note;
+    setPhoto(t.photo ? { id: t.photo } : null);
+    $("formTitle").textContent = "Ubah transaksi"; $("btnSave").textContent = "Simpan perubahan"; $("btnCancel").hidden = false; formErr();
+    go("catat"); $("txForm").scrollIntoView({ block: "center" }); $("txAmount").focus();
+  } else {
+    const { id, ...body } = t;
+    if (await save(() => db.doc("txs/" + id).delete())) {
+      if (editId === id) clearForm();
+      toast("Catatan dihapus", () => {
+        if (isKas(body) && locked(body.date)) return notice("Tidak bisa diurungkan karena harinya sudah dikunci.");
+        save(() => db.doc("txs/" + id).set(body));
+      });
+    }
+  }
+});
+$("toastBtn").onclick = () => { $("toast").hidden = true; const f = undo; undo = null; f?.(); };
+
+/* ---------- foto ---------- */
+async function shrink(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = new Image(); im.src = url; await im.decode();
+    const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+    const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", .82).split(",")[1];
+  } finally { URL.revokeObjectURL(url); }
+}
+/* photo: { img } foto baru, { id } foto lama, null tanpa foto */
+function setPhoto(p) {
+  attached = p; $("snapHas").hidden = !p; $("snapImg").hidden = !p?.img;
+  if (p?.img) $("snapImg").src = "data:image/jpeg;base64," + p.img;
+  $("snapName").textContent = p?.img ? "Disimpan ke Drive bersama catatan" : p ? "Sudah ada foto" : "";
+  $("snapText").textContent = p ? "Ganti foto" : "Lampirkan foto";
+}
+$("snapFile").addEventListener("change", async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return; formErr();
+  try { setPhoto({ img: await shrink(f) }); } catch { formErr("Format foto tidak didukung. Coba foto ulang atau pakai JPG."); }
+});
+$("snapDel").onclick = () => setPhoto(null);
+
+/* ---------- tutup hari ---------- */
+let dayQueue = Promise.resolve();
+function saveDay(d, lock) {
+  const body = { open: num($("openBal").value), close: num($("closeBal").value), locked: lock };
+  days[d] = body;
+  dayQueue = dayQueue.then(() => save(() => db.doc("days/" + d).set(body)));
+  return dayQueue;
+}
+for (const id of ["openBal", "closeBal"]) {
+  $(id).addEventListener("input", drawDay);
+  $(id).addEventListener("change", () => { const d = $("dayDate").value; if (ready && d && !locked(d)) { saveDay(d, false); drawKpi(); } });
+}
+$("dayDate").addEventListener("change", () => { dayTouched = $("dayDate").value !== today(); fillDay(); drawDay(); });
+$("btnLock").onclick = async () => {
+  const d = $("dayDate").value, was = locked(d);
+  if (!was && recon(d, num($("openBal").value), num($("closeBal").value)).diff !== 0) return;
+  const ok = await saveDay(d, !was);
+  if (!ok) days[d].locked = was;
+  draw(); if (ok) toast(was ? "Kunci dibuka" : "Tutup hari dikunci");
+};
+$("btnFill").onclick = () => {
+  const d = $("dayDate").value, diff = recon(d, num($("openBal").value), num($("closeBal").value)).diff;
+  clearForm(); dateTouched = d !== today();
+  $(diff > 0 ? "dirIn" : "dirOut").checked = true; drawDir();
+  if ($("txChannel").value === "Bank") $("txChannel").value = "Cash";
+  $("txCat").value = "Lainnya"; $("txDate").value = d; $("txAmount").value = show(Math.abs(diff));
+  go("catat"); $("txForm").scrollIntoView({ block: "center" }); $("txNote").focus();
+};
+
+/* ---------- aksi cicilan ---------- */
+let loanId = null, varMonths = {}, paying = false;
+$("plan").addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (b) { billMonth = b.dataset.m; drawBills(); $("plan").querySelector(`[data-m="${billMonth}"]`)?.focus(); } });
+$("btnMore").onclick = () => { allMonths = !allMonths; drawBills(); };
+$("bills").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  e.preventDefault(); if (!ready) return;
+  if (b.dataset.loan) return openLoan(loans.find(l => l.id === b.dataset.loan));
+  const m = billMonth, g = bills(m).find(x => x.key === b.dataset.pay); if (!g || g.tx || paying) return;
+  paying = true; const id = `cicil-${g.key}-${m}`;
+  const ok = await save(() => db.doc("txs/" + id).set({ date: today(), dir: "out", channel: "Bank", cat: "Cicilan", note: `${g.who} ${g.what}`.trim() + ", " + monthName(m), amount: g.total, at: Date.now() }));
+  paying = false;
+  if (ok) toast(`${fmt(g.total)} dicatat sebagai pengeluaran`, () => save(() => db.doc("txs/" + id).delete()));
+});
+const opts = (a, f) => a.map(v => `<option value="${v}">${f(v)}</option>`).join("");
+function keepVar() { document.querySelectorAll("#mGrid input").forEach(i => { const v = num(i.value); if (v) varMonths[i.dataset.m] = v; else delete varMonths[i.dataset.m]; }); }
+function drawVar() {
+  const y = $("lnYear").value;
+  $("mGrid").innerHTML = Array.from({ length: 12 }, (_, i) => `${y}-${pad(i + 1)}`).map(m => `<div><label for="v${m}">${local(m).toLocaleDateString("id-ID", { month: "long" })}</label><input id="v${m}" data-m="${m}" inputmode="numeric" value="${show(varMonths[m])}"></div>`).join("");
+}
+$("mGrid").addEventListener("input", e => e.target.value = show(num(e.target.value)));
+$("lnYear").addEventListener("change", () => { keepVar(); drawVar(); });
+const drawKind = () => { const v = $("lnKind").value === "var"; $("fixBox").hidden = v; $("varBox").hidden = !v; };
+$("lnKind").addEventListener("change", drawKind);
+function openLoan(l) {
+  const now = today().slice(0, 7), first = l?.first || ym(idx(now) + 1), y0 = +now.slice(0, 4);
+  loanId = l?.id || null; varMonths = { ...(l?.months || {}) };
+  const from = Math.min(idx(now) - 36, idx(first)), list = []; for (let i = from; i <= Math.max(idx(now) + 24, idx(first)); i++) list.push(ym(i));
+  $("lnFirst").innerHTML = opts(list, monthName); $("lnFirst").value = first;
+  const ys = [...new Set([y0, y0 + 1, y0 + 2, y0 + 3, ...Object.keys(varMonths).map(m => +m.slice(0, 4))])].sort();
+  $("lnYear").innerHTML = opts(ys, v => v); $("lnYear").value = +(Object.keys(varMonths).sort()[0] || first).slice(0, 4);
+  $("lnWho").value = l?.who || ""; $("lnWhat").value = l?.what || ""; $("lnKind").value = l?.months ? "var" : "fix";
+  $("lnAmount").value = show(l?.amount); $("lnTenor").value = l?.tenor || "";
+  $("loanTitle").textContent = l ? "Ubah cicilan" : "Tambah cicilan"; $("btnLoanDel").hidden = !l; $("loanMsg").hidden = true;
+  drawVar(); drawKind(); $("dlgLoan").showModal();
+}
+$("btnLoan").onclick = () => openLoan();
+$("loanForm").addEventListener("submit", async e => {
+  e.preventDefault(); if (!ready) return; keepVar();
+  const v = $("lnKind").value === "var", old = loans.find(l => l.id === loanId);
+  const body = { who: $("lnWho").value.trim(), what: $("lnWhat").value.trim(), order: old?.order ?? 100 + loans.length };
+  if (v) { body.months = varMonths; if (old?.months && old.note) body.note = old.note; }
+  else Object.assign(body, { amount: num($("lnAmount").value), tenor: num($("lnTenor").value), first: $("lnFirst").value });
+  const err = !body.who || !body.what ? "Penyedia dan tujuan wajib diisi." : v ? (Object.keys(varMonths).length ? "" : "Isi minimal satu bulan.") : !body.amount ? "Isi tagihan per bulan." : !(body.tenor > 0 && body.tenor <= 360) ? "Tenor harus 1 sampai 360 bulan." : "";
+  $("loanMsg").textContent = err; $("loanMsg").hidden = !err; if (err) return;
+  $("dlgLoan").close();
+  if (await save(() => (loanId ? db.collection("loans").doc(loanId) : db.collection("loans").doc()).set(body))) toast("Cicilan disimpan");
+});
+$("btnLoanDel").onclick = async () => {
+  const l = loans.find(x => x.id === loanId); if (!l) return; $("dlgLoan").close();
+  const { id, ...body } = l;
+  if (await save(() => db.doc("loans/" + id).delete())) toast("Cicilan dihapus", () => save(() => db.doc("loans/" + id).set(body)));
+};
+
+/* ---------- pengaturan, CSV, hapus ---------- */
+const fields = { setCap: "dailyCap", setThp: "thp", setKsm: "ksm", setAiCost: "aiCost" };
+$("btnSettings").disabled = true;
+$("btnSettings").onclick = () => { for (const i in fields) $(i).value = show(cfg[fields[i]]);
+  const n = idx(today().slice(0, 7)), ms = new Set(Array.from({ length: 72 }, (_, i) => ym(n + i))); if (cfg.ksmEnd) ms.add(cfg.ksmEnd);
+  $("setKsmEnd").innerHTML = '<option value="">Belum ditentukan</option>' + [...ms].sort().map(m => `<option value="${esc(m)}">${esc(monthName(m))}</option>`).join(""); $("setKsmEnd").value = cfg.ksmEnd || "";
+  const fs = new Set(Array.from({ length: 24 }, (_, i) => ym(n + i + 1))); if (cfg.thpFrom) fs.add(cfg.thpFrom);
+  $("setThpFrom").innerHTML = [...fs].sort().map(m => `<option value="${esc(m)}">${esc(monthName(m))}</option>`).join(""); if (cfg.thpFrom) $("setThpFrom").value = cfg.thpFrom;
+  $("setThpNext").value = show(cfg.thpNext);
+  $("setBank").value = $("setBank").dataset.was = bankNow() < 0 ? "" : show(bankNow());
+  $("dlgSet").showModal(); };
+$("setForm").addEventListener("submit", async e => {
+  e.preventDefault(); const next = { ...cfg };
+  for (const i in fields) next[fields[i]] = num($(i).value) || 0;
+  next.thpNext = num($("setThpNext").value) || null; next.thpFrom = next.thpNext ? $("setThpFrom").value : null;
+  if ($("setBank").value !== $("setBank").dataset.was) next.bank = num($("setBank").value) == null ? null : { amount: num($("setBank").value), date: today(), at: Date.now() };
+  next.ksmEnd = $("setKsmEnd").value || null;
+  $("dlgSet").close(); if (await save(() => db.doc("config/main").set(next))) toast("Pengaturan disimpan");
+});
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => b.closest("dialog").close());
+$("btnCsv").onclick = async () => {
+  const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
+  const rows = [["date", "type", "channel", "category", "note", "amount"].join(","),
+    ...[...txs].sort((a, b) => a.date.localeCompare(b.date) || (a.at || 0) - (b.at || 0))
+      .map(t => [t.date, kind(t).toLowerCase(), cell(route(t)), cell(t.cat), cell(t.note), t.amount].join(","))];
+  try { await downloads.save({ filename: `kontrol-keuangan-${today()}.csv`, data: "\ufeff" + rows.join("\r\n") }); } catch { toast("Unduhan CSV dibatalkan"); }
+};
+$("btnReset").onclick = () => { $("resetWord").value = ""; $("dlgReset").showModal(); };
+$("resetForm").addEventListener("submit", async e => {
+  e.preventDefault(); if ($("resetWord").value.trim().toUpperCase() !== "HAPUS") return $("resetWord").focus();
+  $("dlgReset").close(); clearForm();
+  const paths = [...txs.map(t => "txs/" + t.id), ...Object.keys(days).map(d => "days/" + d)];
+  if (await save(async () => { await Promise.all(paths.map(p => db.doc(p).delete())); })) toast("Semua data dihapus");
+});
+$("month").addEventListener("change", () => { drawKpi(); drawLog(); });
+$("search").addEventListener("input", drawLog);
+addEventListener("claude:export", e => e.detail.setRows("#log", monthRows().map(t => ({ Tanggal: t.date, Jenis: kind(t), Kanal: route(t), Kategori: t.cat, Catatan: t.note, Nominal: fmt(t.amount) }))));
+
+/* ---------- pergantian hari ---------- */
+let seen = today();
+function tick() {
+  const t = today(); if (t === seen) return;
+  if ($("month").value === seen.slice(0, 7)) { drawMonths(); if (t.slice(0, 7) !== seen.slice(0, 7)) { $("month").innerHTML += `<option value="${t.slice(0, 7)}">${monthName(t)}</option>`; $("month").value = t.slice(0, 7); } }
+  seen = t;
+  if (!dateTouched && !editId) $("txDate").value = t;
+  if (!dayTouched && !["openBal", "closeBal"].includes(document.activeElement?.id)) $("dayDate").value = t;
+  draw();
+}
+setInterval(tick, 30000); document.addEventListener("visibilitychange", tick);
+
+/* ---------- mulai ---------- */
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ f: ["txAmount", "txDate", "txChannel", "txCat", "txTo", "txNote"].map(i => [i, $(i).value]), masuk: $("dirIn").checked, move: $("dirMove").checked, editId, dateTouched, view: document.body.dataset.view }));
+function restore(s) {
+  if (s?.view) go(s.view);
+  if (!s?.f) return;
+  if (s.masuk) $("dirIn").checked = true; if (s.move) $("dirMove").checked = true;
+  s.f.forEach(([i, v]) => { if (i !== "txDate" || s.dateTouched) $(i).value = v; });
+  editId = s.editId; dateTouched = !!s.dateTouched; drawDir();
+  if (editId) { $("formTitle").textContent = "Ubah transaksi"; $("btnSave").textContent = "Simpan perubahan"; $("btnCancel").hidden = false; }
+}
+$("txDate").value = $("dayDate").value = today();
+drawMonths(); drawDir();
+hot?.ready ? hot.ready(restore) : restore(hot?.data);
+
+(async () => {
+  const slow = setTimeout(() => notice("Data belum bisa dimuat. Cek koneksi internet; aplikasi akan terus mencoba."), 10000);
+  const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+  use("photo").then(p => { photo = p; $("snap").hidden = !p; });
+  use("downloads").then(d => { downloads = d; $("btnCsv").hidden = !d; });
+  db = await use("db");
+  if (!db) { clearTimeout(slow); $("empty").textContent = "Catatan tidak bisa dibuka."; return notice("Data tidak bisa dibuka."); }
+  const got = new Set();
+  const on = (name, ref, fn) => ref.onSnapshot(s => {
+    fn(s);
+    if (!s.metadata.fromCache) got.add(name);
+    if (got.size === 4 && !ready) {
+      ready = true; clearTimeout(slow); notice();
+      for (const i of ["btnSave", "btnReset", "btnSettings", "btnLoan"]) $(i).disabled = false;
+    }
+    draw();
+  }, () => { clearTimeout(slow); ready = false; $("btnSave").disabled = true; draw(); notice("Koneksi ke penyimpanan terputus. Buka ulang aplikasi ini."); });
+  on("txs", db.collection("txs"), s => txs = s.docs.map(d => ({ ...d.data(), id: d.id })).filter(t => /^\d{4}-\d\d-\d\d$/.test(t.date)));
+  on("days", db.collection("days"), s => days = Object.fromEntries(s.docs.map(d => [d.id, { ...d.data() }])));
+  on("loans", db.collection("loans"), s => loans = s.docs.map(d => ({ ...d.data(), id: d.id })).filter(l => l.months || (l.first && l.tenor)).sort((a, b) => (a.order || 0) - (b.order || 0)));
+  on("config", db.doc("config/main"), s => cfg = { ...(s.data() || {}) });
+})();
+}
+</script>
+</body>
+</html>
